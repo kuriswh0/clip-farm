@@ -178,10 +178,24 @@ async function loadEmotes(id) {
     emoteJSON(`https://api.betterttv.net/3/cached/frankerfacez/users/twitch/${id}`),
     emoteJSON(`https://7tv.io/v3/users/twitch/${id}`), globalsReady]);
   if (id !== emoteRoom) return;
+  loadBadges(id);
   const m = new Map(emoteGlobal);
   putAll(m, f, ffz); putAll(m, b?.sharedEmotes, bttv); putAll(m, b?.channelEmotes, bttv); putAll(m, s?.emote_set?.emotes, stv);
   emoteMap = m;
 }
+/* chat badges come from Twitch itself (global set + this channel's sub/bits badges) */
+let badgeMap = new Map(), badgeGlobal = null;
+const putBadges = (map, data) => (data || []).forEach(s => (s.versions || []).forEach(v => { if (v.image_url_1x) map.set(`${s.set_id}/${v.id}`, [v.image_url_1x, v.title || s.set_id]); }));
+async function loadBadges(id) {
+  if (!token) return;
+  try {
+    badgeGlobal ??= (await helix('chat/badges/global')).data;
+    const ch = (await helix('chat/badges?broadcaster_id=' + id)).data;
+    if (id !== emoteRoom) return;
+    const m = new Map(); putBadges(m, badgeGlobal); putBadges(m, ch); badgeMap = m;
+  } catch(e) {}
+}
+const badgesHtml = b => (b || '').split(',').map(k => badgeMap.get(k)).filter(Boolean).map(([u, t]) => `<img class="badge" src="${esc(u)}" alt="${esc(t)}" title="${esc(t)}">`).join('');
 const emoteImg = (src, alt) => `<img class="emote" src="${esc(src)}" alt="${esc(alt)}" title="${esc(alt)}" referrerpolicy="no-referrer">`;
 function withEmotes(text, tag) {
   const chars = Array.from(text), tw = new Map();
@@ -200,7 +214,8 @@ function withEmotes(text, tag) {
 /* ---------- chat handling ---------- */
 function overlay(m) {
   const p = document.createElement('p');
-  p.innerHTML = `${isMod(m) ? '<span class="mod">⚔</span> ' : ''}<b style="color:${/^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#ff8a6b'}">${esc(m.name)}</b>: ${withEmotes(m.text, m.emotes)}`;
+  const bh = badgesHtml(m.badges);
+  p.innerHTML = `${bh ? bh + ' ' : isMod(m) ? '<span class="mod">⚔</span> ' : ''}<b style="color:${/^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#ff8a6b'}">${esc(m.name)}</b>: ${withEmotes(m.text, m.emotes)}`;
   const ov = $('ov'); ov.append(p); while (ov.children.length > 5) ov.firstChild.remove();
 }
 function note(h, alert=false) {
@@ -533,7 +548,8 @@ setCaps({}); render();
 if (CFG.debug) window.cfDebug = {
   enter() { me = {login:'tester'}; $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent = 'Debug mode'; $('chan').value = 'tester'; },
   chat(login, text, mod=false, emotes='') { onChat({login, name:login, color:'', badges: mod ? 'moderator/1' : '', emotes, text}); },
-  roomEmotes: loadEmotes
+  roomEmotes: loadEmotes,
+  setBadges(d) { badgeMap = new Map(); putBadges(badgeMap, d); }
 };
 boot();
 }
