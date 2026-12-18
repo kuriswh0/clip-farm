@@ -307,7 +307,7 @@ function clearStage() {
   clearInterval(poll); clearTimeout(advanceT); clearTimeout(ttReadyT);
   try { P?.destroy(); } catch(e) {}
   P = null; playing = false; pos = len = 0;
-  stage.innerHTML = ''; stage.className = '';
+  stage.innerHTML = ''; stage.className = ''; $('limits').classList.add('hidden');
   $('meta').classList.add('hidden'); $('passive').classList.add('hidden');
   $('copy').disabled = true; $('now').textContent = 'Nothing playing';
   setCaps({}); icon();
@@ -323,9 +323,16 @@ const icon = () => { $('hov').textContent = playing ? '❚❚' : '▶'; };
 // At the end a clip stays paused on its last frame; Next moves on.
 function ended() { playing = false; icon(); }
 
+// Plain notes on what each platform's player doesn't let Clip Farm do.
+const LIMITS = {
+  tt: 'TikTok limits: volume can only be muted or unmuted, and speed can\'t be changed. Use your browser or OBS to turn it down.',
+  ig: 'Instagram limits: Clip Farm\'s buttons, volume and speed don\'t work, and the video loops. Use Instagram\'s player, then press Next.',
+  tw: 'Twitch clip limits: Clip Farm\'s buttons, volume and speed don\'t work. Use the Twitch player\'s own controls, then press Next.'
+};
 function load(i) {
   if (i < 0 || i >= q.length) return;
   clearStage(); cur = i;
+  const lim = LIMITS[q[i].s]; $('limits').textContent = lim || ''; $('limits').classList.toggle('hidden', !lim);
   const c = q[i]; c.seen = true;
   if (hist.at(-1)?.c !== c) hist.push({c, at: clock(false)});
   $('empty').classList.add('hidden');
