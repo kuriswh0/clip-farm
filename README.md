@@ -2,16 +2,6 @@
 
 A clip queue for react streams. Viewers post links in your Twitch chat; Clip Farm collects YouTube videos, YouTube Shorts, Twitch clips, TikToks and Instagram Reels into a queue you play at your own pace.
 
-## Setup (once)
-
-1. Go to <https://dev.twitch.tv/console/apps/create> and register an app:
-   - **OAuth Redirect URL:** the address the site is served from, with the trailing slash, e.g. `https://yourname.github.io/clip-farm/`
-   - **Category:** Other
-   - **Client type:** Public
-2. Copy the app's **Client ID** into `config.js` (`clientId: '...'`). It's public by design, so committing it is fine.
-3. Serve the files over HTTPS (GitHub Pages works as is: Settings → Pages → Deploy from branch `main`, folder `/`).
-
-The site is plain static files: no build step and no server code.
 
 ## Use
 
