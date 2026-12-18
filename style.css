@@ -66,7 +66,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 #stage.vert iframe,#stage.vert #ytp{width:auto;height:100%;aspect-ratio:9/16}
 /* Instagram's embed puts a 54px account header above a 4:5 media box, then the caption below.
    Show only the media box: a 4:5 window over the iframe, shifted up past the header. */
-#stage .igcrop{height:100%;aspect-ratio:4/5;max-width:100%;overflow:hidden;position:relative;background:#000}
+/* --igbar: how much of the bottom of the media box to hide (Instagram's white profile bar). */
+#stage:has(.igcrop){container-type:size}
+#stage .igcrop{--igbar:52px;height:100cqh;width:calc((100cqh + var(--igbar)) * .8);max-width:100%;overflow:hidden;position:relative;background:#000}
 #stage .igcrop iframe{position:absolute;left:0;top:-55px;width:100%;height:calc(100% + 455px)}
 #layer{position:absolute;inset:0;z-index:1}
 #screen.passive #layer{display:none}
