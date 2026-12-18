@@ -38,7 +38,7 @@ async function validate() {
 }
 function startLogin() {
   const state = crypto.randomUUID();
-  try { sessionStorage.setItem('cf-state', state); } catch(e) {}
+  try { sessionStorage.setItem('cf-state', state); } catch(e) { toast('Your browser is blocking site storage, which the Twitch login needs. Allow it for this site and try again.', 6000); return; }
   const u = new URL('https://id.twitch.tv/oauth2/authorize');
   u.search = new URLSearchParams({response_type:'token', client_id:CFG.clientId, redirect_uri:REDIRECT, scope:'chat:read', state}).toString();
   location.href = u;
@@ -61,7 +61,7 @@ async function boot() {
   let want = null; try { want = sessionStorage.getItem('cf-state'); sessionStorage.removeItem('cf-state'); } catch(e) {}
   if (q.has('error')) { signOut(q.get('error') === 'access_denied' ? 'Login was cancelled.' : 'Twitch login failed: ' + (q.get('error_description') || q.get('error'))); return; }
   if (!h.has('access_token')) return;
-  if (want && h.get('state') !== want) { signOut('Login check failed. Please try again.'); return; }
+  if (!want || h.get('state') !== want) { signOut('Login check failed. Please try again.'); return; }
   token = h.get('access_token');
   try { me = await validate(); } catch(e) { token = null; signOut('Twitch didn\'t accept the login. Please try again.'); return; }
   validateT = setInterval(() => validate().catch(() => signOut('Your Twitch login expired. Log in again.')), 3600e3);
@@ -150,7 +150,7 @@ async function describe(c) {
 /* ---------- state ---------- */
 let joined = false, room = '', open = false;
 let q = [], hist = [], cur = -1, unread = 0, seqN = 0;
-const extra = new Set(), blocked = new Set(), seenMods = new Set();
+const extra = new Set(), blocked = new Set(), seenMods = new Set(), lastPost = new Map();
 const isMod = m => /(^|,)(broadcaster|moderator)\//.test(m.badges);
 const trusted = m => extra.has(m.login) || m.login === room || ($('trustmods').checked && isMod(m));
 
@@ -189,6 +189,12 @@ async function submit(m, tok, text) {
   if (!l) return;
   if (l.bad) return rej(l.bad);
   const w = badWord(text); if (w) return rej(`blocked word "${w}"`);
+  CFG.cooldownSeconds ??= 60;
+  if (CFG.cooldownSeconds && m.login !== room) {
+    const left = Math.ceil(((lastPost.get(m.login) || 0) + CFG.cooldownSeconds * 1000 - Date.now()) / 1000);
+    if (left > 0) return rej(`one clip every ${CFG.cooldownSeconds}s, try again in ${left}s`);
+    lastPost.set(m.login, Date.now());
+  }
   if (CFG.perViewerLimit && q.filter((c, i) => c.login === m.login && i > cur && !c.seen).length >= CFG.perViewerLimit) return rej(`already has ${CFG.perViewerLimit} clips waiting`);
   const c = {...l, by:m.name, login:m.login, title:'', thumb:'', len:0, author:'', seq:++seqN};
   let why; try { why = await describe(c); } catch(e) { if (!token) return; why = 'couldn\'t look up the clip'; }
@@ -220,7 +226,7 @@ function block(login, by) {
 }
 function forget() {
   clearStage(); q = []; hist = []; cur = -1; unread = 0;
-  blocked.clear(); extra.clear(); seenMods.clear();
+  blocked.clear(); extra.clear(); seenMods.clear(); lastPost.clear();
   $('ov').innerHTML = ''; $('act').innerHTML = '<p class="empty">Queued, filtered and removed clips show up here.</p>'; $('acount').textContent = '';
   idle('Join a channel and open the queue to start collecting clips.'); render();
 }
@@ -307,16 +313,12 @@ function clearStage() {
   setCaps({}); icon();
 }
 function idle(msg) { const s = $('screen'); s.className = 'idle'; $('empty').textContent = msg; $('empty').classList.remove('hidden'); }
-function waiting() { const s = $('screen'); s.className = 'waiting'; $('empty').textContent = `${q.length} clip${q.length === 1 ? '' : 's'} waiting. Press ▶ or pick a clip to start.`; $('empty').classList.remove('hidden'); }
+function waiting() { const s = $('screen'); s.className = 'waiting'; $('play').disabled = false; $('empty').textContent = `${q.length} clip${q.length === 1 ? '' : 's'} waiting. Press ▶ or pick a clip to start.`; $('empty').classList.remove('hidden'); }
 function setCaps(c) {
   $('play').disabled = $('pause').disabled = $('stop').disabled = !c.play;
-  $('slow').disabled = !c.rate; $('vol').disabled = !c.vol; $('mute').disabled = !c.vol && !c.mute;
+  $('slow').disabled = !c.rate; $('cc').disabled = !c.cc; $('vol').disabled = !c.vol; $('mute').disabled = !c.vol && !c.mute;
   $('seek').classList.toggle('hidden', !c.seek); $('times').classList.toggle('hidden', !c.time);
-  const r = $('res'); r.disabled = !c.quality?.length;
-  r.innerHTML = c.quality?.length ? ['auto', ...c.quality.filter(x => x !== 'auto')].map(x => `<option value="${x}">${QN[x] || x}</option>`).join('') : '<option>Auto</option>';
-  r.title = c.quality?.length ? 'Quality' : 'This player picks its own quality';
 }
-const QN = {auto:'Auto', tiny:'144p', small:'240p', medium:'360p', large:'480p', hd720:'720p', hd1080:'1080p', hd1440:'1440p', hd2160:'4K', highres:'4K+'};
 const icon = () => { $('hov').textContent = playing ? '❚❚' : '▶'; };
 function ended() { playing = false; icon(); if (cur < q.length - 1) load(cur + 1); }
 
@@ -340,17 +342,20 @@ function ytPlayer(c) {
   stage.innerHTML = '<div id="ytp"></div>';
   loadYT().then(YT => {
     if (q[cur] !== c) return;
-    const p = new YT.Player('ytp', {videoId:c.id, playerVars:{autoplay:1, controls:0, rel:0, playsinline:1, iv_load_policy:3, disablekb:1, origin:location.origin},
+    const p = new YT.Player('ytp', {videoId:c.id, playerVars:{autoplay:1, controls:0, rel:0, playsinline:1, iv_load_policy:3, disablekb:1, cc_load_policy:0, origin:location.origin},
       events:{
-        onReady: e => { const v = +$('vol').value; e.target.setVolume(v); if (!v) e.target.mute(); e.target.setPlaybackRate(speed); e.target.playVideo(); },
-        onStateChange: e => { if (e.data === 1) { playing = true; const ql = p.getAvailableQualityLevels?.() || []; if (ql.length && $('res').disabled) setCaps({...P.caps, quality:ql}); } else if (e.data === 2) playing = false; else if (e.data === 0) return ended(); icon(); },
+        onApiChange: () => { if (!ccOn) ccApply(); },
+        onReady: e => { ccApply(); const v = +$('vol').value; e.target.setVolume(v); if (!v) e.target.mute(); e.target.setPlaybackRate(speed); e.target.playVideo(); },
+        onStateChange: e => { if (e.data === 1) playing = true; else if (e.data === 2) playing = false; else if (e.data === 0) return ended(); icon(); },
         onError: e => { const why = {2:'invalid video', 5:'can\'t play in this player', 100:'video removed or private', 101:'age-restricted or embedding disabled', 150:'age-restricted or embedding disabled'}[e.data] || 'playback error';
           note(`<span class="blk">✕ Skipped "${esc(c.title)}": ${why}</span>`, true); const k = q.indexOf(c); if (k >= 0) { q.splice(k, 1); cur = k - 1; } if (cur + 1 < q.length) load(cur + 1); else { cur = -1; clearStage(); idle('Queue is empty. Waiting for chat to post clips.'); render(); } }
       }});
-    P = {caps:{play:1, seek:1, rate:1, vol:1, time:1},
+    // Captions follow Clip Farm's CC button, not YouTube's per-viewer default.
+    const ccApply = () => { try { if (ccOn) { p.loadModule('captions'); } else { p.unloadModule('captions'); } } catch(e) {} };
+    P = {caps:{play:1, seek:1, rate:1, vol:1, time:1, cc:1}, cc:ccApply,
       play:() => p.playVideo(), pause:() => p.pauseVideo(), stop:() => { p.seekTo(0, true); p.pauseVideo(); },
       seek:s => p.seekTo(s, true), rate:r => p.setPlaybackRate(r), vol:v => { p.setVolume(v); v ? p.unMute() : p.mute(); },
-      quality:x => p.setPlaybackQuality?.(x), destroy:() => p.destroy()};
+      destroy:() => p.destroy()};
     setCaps(P.caps);
     poll = setInterval(() => { if (!p.getCurrentTime || drag) return; pos = p.getCurrentTime() || 0; len = p.getDuration() || 0; if (len && !c.len) { c.len = len; render(); } show(); }, 250);
   }).catch(() => { note('<span class="blk">Couldn\'t load the YouTube player. Check your connection.</span>', true); });
@@ -368,7 +373,7 @@ function ttPlayer(c) {
   const on = e => {
     if (e.origin !== 'https://www.tiktok.com' || e.source !== f.contentWindow || !e.data?.['x-tiktok-player']) return;
     const {type, value} = e.data;
-    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('passive').classList.add('hidden'); if (+$('vol').value === 0) send('mute'); send('play'); }
+    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('screen').classList.add('clickthru'); $('passive').classList.add('hidden'); if (+$('vol').value === 0) send('mute'); send('play'); }
     if (type === 'onStateChange') { if (value === 0) return ended(); playing = value === 1; icon(); }
     if (type === 'onCurrentTime' && value && !drag) { pos = value.currentTime || 0; len = value.duration || len; if (len && !c.len) { c.len = len; render(); } show(); }
   };
@@ -413,7 +418,10 @@ const vol = $('vol'); let lastV = 80;
 const vset = () => { const v = +vol.value; $('mute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊'; $('mute').setAttribute('aria-label', v ? 'Mute' : 'Unmute'); P?.vol?.(v); };
 vol.oninput = vset;
 $('mute').onclick = () => { if (+vol.value) { lastV = +vol.value; vol.value = 0; } else vol.value = lastV || 80; vset(); };
-$('res').onchange = () => P?.quality?.($('res').value);
+let ccOn = false;
+const ccBtn = () => { $('cc').classList.toggle('on2', ccOn); $('cc').setAttribute('aria-pressed', ccOn); $('cc').title = ccOn ? 'Turn captions off' : 'Turn captions on'; };
+$('cc').onclick = () => { ccOn = !ccOn; ccBtn(); P?.cc?.(); };
+ccBtn();
 $('next').onclick = () => load(cur + 1); $('prev').onclick = () => load(cur - 1);
 $('layer').onclick = () => playing ? pause() : play();
 $('hov').onclick = () => playing ? pause() : play();

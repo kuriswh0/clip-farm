@@ -51,11 +51,11 @@ Every decision is listed in the **Activity** tab.
 
 ## What the controls can do per platform
 
-| | Play / pause / stop / seek | Speed | Volume | Quality |
+| | Play / pause / stop / seek | Speed | Volume | Captions |
 |---|---|---|---|---|
-| YouTube, Shorts | yes | yes | yes | when YouTube offers a choice |
+| YouTube, Shorts | yes | yes | yes | CC button (off by default) |
 | TikTok | yes, once TikTok's player connects | no | mute only | no |
 | Twitch clips | use the clip player's own controls; moves on when the clip ends | no | no | no |
 | Instagram Reels | use the reel player's own controls; press Next when done | no | no | no |
 
-Twitch and Instagram don't offer a way for another page to control their players.
+Twitch and Instagram don't offer a way for another page to control their players. Video quality is chosen by each platform's player from the connection and player size; none of them let another page pick it.

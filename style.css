@@ -66,6 +66,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 #stage.vert iframe,#stage.vert #ytp{width:auto;height:100%;aspect-ratio:9/16}
 #layer{position:absolute;inset:0;z-index:1}
 #screen.passive #layer{display:none}
+/* TikTok: let clicks reach TikTok's own prompts (e.g. its cookie notice); our buttons below still control it */
+#screen.clickthru #layer,#screen.clickthru #hov{display:none}
+#screen.clickthru{cursor:auto}
+#screen.clickthru .meta{pointer-events:none}#screen.clickthru #seek{pointer-events:auto}
 #screen:not(.idle):not(.passive){cursor:pointer}
 #hov{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;background:#000a;color:var(--acc2);font-size:34px;padding:0;z-index:2;opacity:0;display:grid;place-items:center;transition:opacity .25s,transform .2s,background .2s}
 #screen:hover #hov,#hov:focus-visible{opacity:1}
