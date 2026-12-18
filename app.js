@@ -306,7 +306,7 @@ function loadYT() {
 function clearStage() {
   clearInterval(poll); clearTimeout(advanceT); clearTimeout(ttReadyT);
   try { P?.destroy(); } catch(e) {}
-  P = null; playing = false; pos = len = 0;
+  P = null; playing = false; pos = len = 0; muteIcon();
   stage.innerHTML = ''; stage.className = ''; $('limits').classList.add('hidden');
   $('meta').classList.add('hidden'); $('passive').classList.add('hidden');
   $('copy').disabled = true; $('now').textContent = 'Nothing playing';
@@ -378,11 +378,11 @@ function ttPlayer(c) {
   f.allow = 'autoplay; fullscreen; encrypted-media'; f.src = base + '&controls=0&progress_bar=0&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0';
   stage.append(f);
   const send = (type, value) => f.contentWindow?.postMessage({'x-tiktok-player':true, type, value}, 'https://www.tiktok.com');
-  P = {caps:{}, play:() => send('play'), pause:() => send('pause'), stop:() => { send('seekTo', 0); send('pause'); }, seek:s => send('seekTo', s), vol:v => send(v ? 'unMute' : 'mute'), destroy:() => { removeEventListener('message', on); }};
+  P = {caps:{}, play:() => send('play'), pause:() => send('pause'), stop:() => { send('seekTo', 0); send('pause'); }, seek:s => send('seekTo', s), muted:true, setMuted:m => send(m ? 'mute' : 'unMute'), destroy:() => { removeEventListener('message', on); }};
   const on = e => {
     if (e.origin !== 'https://www.tiktok.com' || e.source !== f.contentWindow || !e.data?.['x-tiktok-player']) return;
     const {type, value} = e.data;
-    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('screen').classList.add('clickthru'); if (+$('vol').value === 0) send('mute'); send('play'); }
+    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('screen').classList.add('clickthru'); send('mute'); P.muted = true; muteIcon(); send('play'); }
     if (type === 'onStateChange') { if (value === 0) { send('pause'); return ended(); } playing = value === 1; icon(); }
     if (type === 'onCurrentTime' && value && !drag) { pos = value.currentTime || 0; len = value.duration || len; if (len && !c.len) { c.len = len; render(); } show(); }
   };
@@ -422,9 +422,17 @@ $('play').onclick = play; $('pause').onclick = pause;
 $('stop').onclick = () => { if (P?.caps.play) { P.stop(); playing = false; pos = 0; show(); icon(); } };
 $('slow').onclick = () => { speed = speed <= .25 ? 1 : speed / 2; $('speed').textContent = speed + '×'; P?.caps.rate && P.rate(speed); };
 const vol = $('vol'); let lastV = 80;
-const vset = () => { const v = +vol.value; $('mute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊'; $('mute').setAttribute('aria-label', v ? 'Mute' : 'Unmute'); P?.vol?.(v); };
+// TikTok keeps its own mute state (it starts muted); other players follow the slider.
+function muteIcon() {
+  const own = P && 'muted' in P, v = +$('vol').value, off = own ? P.muted : v === 0;
+  $('mute').textContent = off ? '🔇' : own || v >= 50 ? '🔊' : '🔉'; $('mute').setAttribute('aria-label', off ? 'Unmute' : 'Mute');
+}
+const vset = () => { muteIcon(); P?.vol?.(+vol.value); };
 vol.oninput = vset;
-$('mute').onclick = () => { if (+vol.value) { lastV = +vol.value; vol.value = 0; } else vol.value = lastV || 80; vset(); };
+$('mute').onclick = () => {
+  if (P && 'muted' in P) { P.muted = !P.muted; P.setMuted(P.muted); return muteIcon(); }
+  if (+vol.value) { lastV = +vol.value; vol.value = 0; } else vol.value = lastV || 80; vset();
+};
 let ccOn = false;
 const ccBtn = () => { $('cc').classList.toggle('on2', ccOn); $('cc').setAttribute('aria-pressed', ccOn); $('cc').title = ccOn ? 'Turn captions off' : 'Turn captions on'; };
 $('cc').onclick = () => { ccOn = !ccOn; ccBtn(); P?.cc?.(); };
