@@ -115,7 +115,7 @@ function parseLink(tok) {
   if (host === 'twitch.tv' && (m = p.match(/^\/\w+\/clip\/([\w-]+)/))) return {s:'tw', id:m[1], url:`https://clips.twitch.tv/${m[1]}`};
   if (host === 'tiktok.com' && (m = p.match(/^\/@[\w.-]+\/video\/(\d+)/))) return {s:'tt', id:m[1], url:`https://www.tiktok.com${p.split('?')[0]}`};
   if ((host === 'tiktok.com' && /^\/t\//.test(p)) || u.hostname === 'vm.tiktok.com') return {bad:'Short TikTok links can\'t be opened. Post the full tiktok.com/@user/video/… link.'};
-  if (host === 'instagram.com' && (m = p.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]+)/))) return {s:'ig', id:m[1], url:`https://www.instagram.com/reel/${m[1]}/`};
+  if (host === 'instagram.com' && (m = p.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/))) { const k = m[1].startsWith('reel') ? 'reel' : m[1]; return {s:'ig', id:m[2], kind:k, url:`https://www.instagram.com/${k}/${m[2]}/`}; }
   return {bad:'unsupported site'};
 }
 const linkTokens = t => t.split(/\s+/).filter(w => /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}\/\S*/i.test(w));
@@ -396,7 +396,7 @@ function twPlayer(c) {
 function igPlayer(c) {
   active(false);
   const f = document.createElement('iframe');
-  f.allow = 'autoplay; encrypted-media'; f.src = `https://www.instagram.com/reel/${encodeURIComponent(c.id)}/embed/`;
+  f.allow = 'autoplay; encrypted-media'; f.src = `https://www.instagram.com/${c.kind === 'p' || c.kind === 'tv' ? c.kind : 'reel'}/${encodeURIComponent(c.id)}/embed/`;
   stage.append(f);
   P = {caps:{}, destroy:() => {}}; setCaps({});
   passiveNote('Use the Instagram player\'s own controls, then press Next.');
