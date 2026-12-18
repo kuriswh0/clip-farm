@@ -3,7 +3,7 @@ window.CF_CONFIG = {
   // Your Twitch application's Client ID (public, not a secret).
   // Create one at https://dev.twitch.tv/console/apps/create
   // with the OAuth Redirect URL set to this site's address, e.g. https://yourname.github.io/clip-farm/
-  clientId: '',
+  clientId: 'scr1oyoypz3fnl1o55z5llt9fjo098',
 
   // Words that get a link or clip rejected when they appear in the chat
   // message, the clip title or the channel name. Whole words, any case.
