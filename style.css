@@ -64,15 +64,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 #stage{position:absolute;inset:0;display:grid;place-items:center}
 #stage iframe,#stage #ytp{border:0;width:100%;height:100%;display:block}
 #stage.vert iframe,#stage.vert #ytp{width:auto;height:100%;aspect-ratio:9/16}
+/* Instagram's embed puts a 54px account header above a 4:5 media box, then the caption below.
+   Show only the media box: a 4:5 window over the iframe, shifted up past the header. */
+#stage .igcrop{height:100%;aspect-ratio:4/5;max-width:100%;overflow:hidden;position:relative;background:#000}
+#stage .igcrop iframe{position:absolute;left:0;top:-55px;width:100%;height:calc(100% + 455px)}
 #layer{position:absolute;inset:0;z-index:1}
 #screen.passive #layer{display:none}
 /* TikTok: let clicks reach TikTok's own prompts (e.g. its cookie notice); our buttons below still control it */
 #screen.clickthru #layer,#screen.clickthru #hov{display:none}
 #screen.clickthru{cursor:auto}
 /* Twitch, Instagram and TikTok draw their own buttons and prompts: keep the info/timeline overlay off them */
-#screen.clickthru .meta,#screen.passive .meta,#passive{display:none}
-#screen:fullscreen{border-radius:0}#screen:fullscreen #stage{height:100%}
-#screen:not(.idle):not(.passive){cursor:pointer}
+#screen.clickthru .meta,#screen.passive .meta,#passive{display:none}#screen:not(.idle):not(.passive){cursor:pointer}
 #hov{position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;background:#000a;color:var(--acc2);font-size:34px;padding:0;z-index:2;opacity:0;display:grid;place-items:center;transition:opacity .25s,transform .2s,background .2s}
 #screen:hover #hov,#hov:focus-visible{opacity:1}
 #hov:hover{transform:scale(1.12);background:var(--acc);color:#fff;animation:pulse 1.2s ease-out infinite}

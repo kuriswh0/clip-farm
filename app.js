@@ -337,7 +337,6 @@ function load(i) {
 }
 function active(on) { $('screen').className = on ? '' : 'passive'; $('meta').classList.toggle('hidden', !on); }
 // Shown as a toast so nothing sits on top of the other site's player buttons.
-$('fs').onclick = () => { const s = $('screen'); (document.fullscreenElement ? document.exitFullscreen() : s.requestFullscreen()).catch(() => toast('Your browser blocked fullscreen.', 3000)); };
 function passiveNote(t) { toast(t, 4000); }
 
 function ytPlayer(c) {
@@ -392,16 +391,15 @@ function twPlayer(c) {
   f.src = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(c.id)}&parent=${location.hostname}&autoplay=true&muted=${+$('vol').value === 0}`;
   stage.append(f);
   P = {caps:{}, destroy:() => {}}; setCaps({}); playing = true; icon();
-  passiveNote('Use the Twitch player\'s own controls, then press Next.');
 }
 
 function igPlayer(c) {
   active(false);
   const f = document.createElement('iframe');
-  f.allow = 'autoplay; encrypted-media'; f.src = `https://www.instagram.com/${c.kind === 'p' || c.kind === 'tv' ? c.kind : 'reel'}/${encodeURIComponent(c.id)}/embed/`;
-  stage.append(f);
+  f.allow = 'autoplay; encrypted-media'; f.scrolling = 'no'; f.src = `https://www.instagram.com/${c.kind === 'p' || c.kind === 'tv' ? c.kind : 'reel'}/${encodeURIComponent(c.id)}/embed/`;
+  const crop = document.createElement('div'); crop.className = 'igcrop'; crop.append(f);
+  stage.append(crop);
   P = {caps:{}, destroy:() => {}}; setCaps({});
-  passiveNote('Use the Instagram player\'s own controls, then press Next.');
 }
 
 /* ---------- controls ---------- */
