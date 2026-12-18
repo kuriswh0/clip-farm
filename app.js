@@ -190,12 +190,12 @@ async function submit(m, tok, text) {
   if (l.bad) return rej(l.bad);
   const w = badWord(text); if (w) return rej(`blocked word "${w}"`);
   CFG.cooldownSeconds ??= 60;
-  if (CFG.cooldownSeconds && m.login !== room) {
+  if (CFG.cooldownSeconds && !trusted(m)) {
     const left = Math.ceil(((lastPost.get(m.login) || 0) + CFG.cooldownSeconds * 1000 - Date.now()) / 1000);
     if (left > 0) return rej(`one clip every ${CFG.cooldownSeconds}s, try again in ${left}s`);
     lastPost.set(m.login, Date.now());
   }
-  if (CFG.perViewerLimit && q.filter((c, i) => c.login === m.login && i > cur && !c.seen).length >= CFG.perViewerLimit) return rej(`already has ${CFG.perViewerLimit} clips waiting`);
+  if (CFG.perViewerLimit && !trusted(m) && q.filter((c, i) => c.login === m.login && i > cur && !c.seen).length >= CFG.perViewerLimit) return rej(`already has ${CFG.perViewerLimit} clips waiting`);
   const c = {...l, by:m.name, login:m.login, title:'', thumb:'', len:0, author:'', seq:++seqN};
   let why; try { why = await describe(c); } catch(e) { if (!token) return; why = 'couldn\'t look up the clip'; }
   if (why) return rej(why);
