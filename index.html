@@ -38,7 +38,7 @@
   <label class="tag" for="chan">Channel</label>
   <input id="chan" autocomplete="off" spellcheck="false">
   <button id="join">Join</button>
-  <button id="modsb">Moderators</button>
+  <button id="modsb">Settings</button>
   <span class="tag" id="who"></span>
   <button id="logout" title="Log out and forget this session">Log out</button>
   <button id="theme" title="Switch light or dark mode" aria-label="Switch to light mode">☀</button>
@@ -93,10 +93,10 @@
  </main>
  <div id="mods" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mh">
   <div class="card">
-   <h2 id="mh">Moderators</h2>
+   <h2 id="mh">Settings</h2>
    <p class="tag">Your channel's moderators can manage the queue from chat. Clip Farm recognises them from the mod badge Twitch already shows, so there's nothing to set up.</p>
    <label class="chk"><input type="checkbox" id="trustmods" checked><span>Let channel moderators remove clips</span></label>
-   <label class="chk"><input type="checkbox" id="subsonly"><span>Subscribers only: only links from subs get added to the queue (you, mods and added moderators are always allowed)</span></label>
+   <label class="chk"><input type="checkbox" id="subsonly"><span>Only accept links from subscribers</span></label>
    <h3>Mods seen in chat</h3>
    <div id="modl"></div>
    <h3>Blocked from posting</h3>
