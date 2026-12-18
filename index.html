@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Clip Farm</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="login">
+ <div class="card">
+  <h1>Clip Farm</h1>
+  <p class="tag">Chat plants the clips. You react to the harvest.</p>
+  <ul>
+   <li>Sign in with Twitch. Clip Farm only asks for your username and permission to read chat.</li>
+   <li>Links from YouTube, Shorts, Twitch clips, Reels and TikTok are queued.</li>
+   <li>Unsafe links are filtered before they reach you, and your mods can remove the rest.</li>
+   <li>Nothing is stored. Your Twitch login stays in this tab and is only sent to Twitch.</li>
+  </ul>
+  <button class="pri" id="go">Log in with Twitch</button>
+  <p class="tag hidden" id="loginerr"></p>
+ </div>
+ <div class="card hidden" id="setup">
+  <h1 style="font-size:28px">One-time setup</h1>
+  <p>Clip Farm needs a Twitch Client ID before you can log in.</p>
+  <ol>
+   <li>Open <a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">dev.twitch.tv/console/apps/create</a>.</li>
+   <li>Name it anything, set the OAuth Redirect URL to <code id="redir"></code>, category <b>Other</b>, client type <b>Public</b>.</li>
+   <li>Copy the Client ID into <code>app/config.js</code> and reload this page.</li>
+  </ol>
+ </div>
+</section>
+
+<section id="app" class="hidden">
+ <header>
+  <span class="logo"><i>▶</i>Clip Farm</span>
+  <span class="sp"></span>
+  <label class="tag" for="chan">Channel</label>
+  <input id="chan" autocomplete="off" spellcheck="false">
+  <button id="join">Join</button>
+  <button id="modsb">Moderators</button>
+  <span class="tag" id="who"></span>
+  <button id="logout" title="Log out and forget this session">Log out</button>
+  <button id="theme" title="Switch light or dark mode" aria-label="Switch to light mode">☀</button>
+ </header>
+ <main>
+  <div>
+   <div class="top">
+    <button id="theater" class="sm" aria-pressed="false">⛶ Theater</button>
+    <button id="ovb" class="sm" aria-pressed="false">💬 Chat overlay</button>
+    <span class="sp"></span>
+    <span class="tag" id="now">Nothing playing</span>
+    <button id="copy" class="sm" disabled title="Copy link to the current clip">🔗 Copy link</button>
+   </div>
+   <div id="screen" class="idle">
+    <div id="stage"><div id="ytp"></div></div>
+    <div id="layer"></div>
+    <button id="exitT" class="hidden">✕ Exit theater</button>
+    <div id="ov" class="hidden" title="Drag to move chat"></div>
+    <button id="hov" aria-label="Play or pause">▶</button>
+    <div id="empty">Join a channel and open the queue to start collecting clips.</div>
+    <div class="meta hidden" id="meta"><div class="src" id="msrc"></div><h2 id="mtitle"></h2>
+     <div id="seek" role="slider" tabindex="0" aria-label="Seek"><div id="bar"><i id="prog"></i><b id="knob"></b></div></div>
+     <div id="times"><span id="tcur">0:00 / 0:00</span><span id="tleft"></span></div></div>
+    <div id="passive" class="hidden"></div>
+   </div>
+   <div class="ctl">
+    <div class="grp">
+     <button id="play" class="ic" title="Play" aria-label="Play">▶</button>
+     <button id="pause" class="ic" title="Pause" aria-label="Pause">❚❚</button>
+     <button id="stop" class="ic" title="Stop" aria-label="Stop">■</button>
+     <button id="slow" title="Slow down">Speed <span id="speed">1×</span></button>
+    </div>
+    <div class="grp vol"><button id="mute" class="ic" aria-label="Mute">🔊</button><input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume"></div>
+    <span class="sp"></span>
+    <select id="res" aria-label="Quality" title="Quality"><option>Auto</option></select>
+    <div class="grp">
+     <button id="prev" title="Previous clip">◀ Prev</button>
+     <button id="next" class="pri" title="Next clip">Next ▶</button>
+    </div>
+   </div>
+  </div>
+  <aside>
+   <button class="pri big" id="toggle" disabled><span class="bt"><span id="status"><span class="dot"></span><span id="stxt">Open queue</span></span><small id="ssub">Join a channel first</small></span></button>
+   <div class="tabs" role="tablist">
+    <button role="tab" id="tq" class="tab on" aria-selected="true">Queue <span class="tag" id="count">0</span></button>
+    <button role="tab" id="th" class="tab" aria-selected="false">History <span class="tag" id="hcount">0</span></button>
+    <button role="tab" id="ta" class="tab" aria-selected="false">Activity <span class="tag" id="acount"></span></button>
+   </div>
+   <div id="list"></div>
+   <div id="hist" class="hidden"></div>
+   <div id="act" class="hidden"><p class="empty">Queued, filtered and removed clips show up here.</p></div>
+  </aside>
+ </main>
+ <div id="mods" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mh">
+  <div class="card">
+   <h2 id="mh">Moderators</h2>
+   <p class="tag">Your channel's moderators can manage the queue from chat. Clip Farm recognises them from the mod badge Twitch already shows, so there's nothing to set up.</p>
+   <label class="chk"><input type="checkbox" id="trustmods" checked><span>Let channel moderators remove clips</span></label>
+   <h3>Mods seen in chat</h3>
+   <div id="modl"></div>
+   <h3>Blocked from posting</h3>
+   <div id="blkl"></div>
+   <details class="opt"><summary>Trust someone who isn't a mod (optional)</summary>
+    <form id="addf" class="row"><input id="addu" placeholder="Twitch username" autocomplete="off" aria-label="Twitch username"><button class="pri">Add</button></form>
+    <div id="xl"></div>
+   </details>
+   <h3>Chat commands</h3>
+   <ul class="cmds">
+    <li><code>!cf skip</code><span>Skip the current clip</span></li>
+    <li><code>!cf remove 3</code><span>Remove clip number 3</span></li>
+    <li><code>!cf block name</code><span>Remove that viewer's clips and ignore their links</span></li>
+   </ul>
+   <p class="tag">Nothing here is saved. It's cleared when you leave the channel.</p>
+   <button id="mclose" class="pri" style="width:100%">Done</button>
+  </div>
+ </div>
+ <div id="toast" role="status" aria-live="polite"></div>
+</section>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
