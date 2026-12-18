@@ -153,6 +153,7 @@ let joined = false, room = '', open = false;
 let q = [], hist = [], cur = -1, unread = 0, seqN = 0;
 const extra = new Set(), blocked = new Set(), seenMods = new Set(), lastPost = new Map();
 const isMod = m => /(^|,)(broadcaster|moderator)\//.test(m.badges);
+const isSub = m => /(^|,)(subscriber|founder)\//.test(m.badges);
 const trusted = m => extra.has(m.login) || m.login === room || ($('trustmods').checked && isMod(m));
 
 /* ---------- emotes: Twitch (from the message) + BTTV, FFZ, 7TV (global and channel) ---------- */
@@ -243,6 +244,7 @@ function command(m, t) {
 async function submit(m, tok, text) {
   const who = esc(m.name), rej = r => note(`<span class="blk">✕ ${who}'s link filtered: ${esc(r)}</span>`, true);
   if (blocked.has(m.login)) return rej('viewer is blocked');
+  if ($('subsonly').checked && !trusted(m) && !isMod(m) && !isSub(m)) return rej('subscribers only');
   const l = parseLink(tok);
   if (!l) return;
   if (l.bad) return rej(l.bad);
@@ -547,7 +549,7 @@ setCaps({}); render();
 // Test hook: set debug:true in config.js to try the queue without logging in (chat is then simulated from the console).
 if (CFG.debug) window.cfDebug = {
   enter() { me = {login:'tester'}; $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent = 'Debug mode'; $('chan').value = 'tester'; },
-  chat(login, text, mod=false, emotes='') { onChat({login, name:login, color:'', badges: mod ? 'moderator/1' : '', emotes, text}); },
+  chat(login, text, mod=false, emotes='', badges='') { onChat({login, name:login, color:'', badges: badges || (mod ? 'moderator/1' : ''), emotes, text}); },
   roomEmotes: loadEmotes,
   setBadges(d) { badgeMap = new Map(); putBadges(badgeMap, d); }
 };
