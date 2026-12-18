@@ -320,7 +320,8 @@ function setCaps(c) {
   $('seek').classList.toggle('hidden', !c.seek); $('times').classList.toggle('hidden', !c.time);
 }
 const icon = () => { $('hov').textContent = playing ? '❚❚' : '▶'; };
-function ended() { playing = false; icon(); if (cur < q.length - 1) load(cur + 1); }
+// At the end a clip stays paused on its last frame; Next moves on.
+function ended() { playing = false; icon(); }
 
 function load(i) {
   if (i < 0 || i >= q.length) return;
@@ -335,7 +336,9 @@ function load(i) {
   render();
 }
 function active(on) { $('screen').className = on ? '' : 'passive'; $('meta').classList.toggle('hidden', !on); }
-function passiveNote(t) { const p = $('passive'); p.textContent = t; p.classList.remove('hidden'); }
+// Shown as a toast so nothing sits on top of the other site's player buttons.
+$('fs').onclick = () => { const s = $('screen'); (document.fullscreenElement ? document.exitFullscreen() : s.requestFullscreen()).catch(() => toast('Your browser blocked fullscreen.', 3000)); };
+function passiveNote(t) { toast(t, 4000); }
 
 function ytPlayer(c) {
   active(true);
@@ -363,9 +366,9 @@ function ytPlayer(c) {
 
 function ttPlayer(c) {
   // TikTok's embed player accepts postMessage commands once it reports ready.
-  active(false); passiveNote('Connecting to the TikTok player…');
+  active(false);
   const f = document.createElement('iframe');
-  const base = `https://www.tiktok.com/player/v1/${c.id}?autoplay=1&rel=0&music_info=0&description=0&native_context_menu=0&closed_caption=0`;
+  const base = `https://www.tiktok.com/player/v1/${c.id}?autoplay=1&loop=0&rel=0&music_info=0&description=0&native_context_menu=0&closed_caption=0`;
   f.allow = 'autoplay; fullscreen; encrypted-media'; f.src = base + '&controls=0&progress_bar=0&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0';
   stage.append(f);
   const send = (type, value) => f.contentWindow?.postMessage({'x-tiktok-player':true, type, value}, 'https://www.tiktok.com');
@@ -373,8 +376,8 @@ function ttPlayer(c) {
   const on = e => {
     if (e.origin !== 'https://www.tiktok.com' || e.source !== f.contentWindow || !e.data?.['x-tiktok-player']) return;
     const {type, value} = e.data;
-    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('screen').classList.add('clickthru'); $('passive').classList.add('hidden'); if (+$('vol').value === 0) send('mute'); send('play'); }
-    if (type === 'onStateChange') { if (value === 0) return ended(); playing = value === 1; icon(); }
+    if (type === 'onPlayerReady') { clearTimeout(ttReadyT); P.caps = {play:1, seek:1, mute:1, time:1}; setCaps(P.caps); active(true); $('screen').classList.add('clickthru'); if (+$('vol').value === 0) send('mute'); send('play'); }
+    if (type === 'onStateChange') { if (value === 0) { send('pause'); return ended(); } playing = value === 1; icon(); }
     if (type === 'onCurrentTime' && value && !drag) { pos = value.currentTime || 0; len = value.duration || len; if (len && !c.len) { c.len = len; render(); } show(); }
   };
   addEventListener('message', on);
@@ -389,8 +392,7 @@ function twPlayer(c) {
   f.src = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(c.id)}&parent=${location.hostname}&autoplay=true&muted=${+$('vol').value === 0}`;
   stage.append(f);
   P = {caps:{}, destroy:() => {}}; setCaps({}); playing = true; icon();
-  if (c.len) { advanceT = setTimeout(() => q[cur] === c && ended(), (c.len + 2) * 1000); passiveNote(`Use the Twitch player's own controls · moves on after ${fmt(c.len)}`); }
-  else passiveNote('Use the Twitch player\'s own controls, then press Next.');
+  passiveNote('Use the Twitch player\'s own controls, then press Next.');
 }
 
 function igPlayer(c) {
