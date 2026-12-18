@@ -353,20 +353,28 @@ function ytPlayer(c) {
     if (q[cur] !== c) return;
     const p = new YT.Player('ytp', {videoId:c.id, playerVars:{autoplay:1, controls:0, rel:0, playsinline:1, iv_load_policy:3, disablekb:1, cc_load_policy:0, origin:location.origin},
       events:{
-        onApiChange: () => { if (!ccOn) ccApply(); },
+        onApiChange: () => ccApply(),
         onReady: e => { ccApply(); const v = +$('vol').value; e.target.setVolume(v); if (!v) e.target.mute(); e.target.setPlaybackRate(speed); e.target.playVideo(); },
-        onStateChange: e => { if (e.data === 1) playing = true; else if (e.data === 2) playing = false; else if (e.data === 0) return ended(); icon(); },
+        onStateChange: e => { if (e.data === 1) { playing = true; if (!ccSet) { ccSet = true; ccApply(); setTimeout(ccApply, 1200); } } else if (e.data === 2) playing = false; else if (e.data === 0) return ended(); icon(); },
         onError: e => { const why = {2:'invalid video', 5:'can\'t play in this player', 100:'video removed or private', 101:'age-restricted or embedding disabled', 150:'age-restricted or embedding disabled'}[e.data] || 'playback error';
           note(`<span class="blk">✕ Skipped "${esc(c.title)}": ${why}</span>`, true); const k = q.indexOf(c); if (k >= 0) { q.splice(k, 1); cur = k - 1; } if (cur + 1 < q.length) load(cur + 1); else { cur = -1; clearStage(); idle('Queue is empty. Waiting for chat to post clips.'); render(); } }
       }});
-    // Captions follow Clip Farm's CC button, not YouTube's per-viewer default.
-    const ccApply = () => { try { if (ccOn) { p.loadModule('captions'); } else { p.unloadModule('captions'); } } catch(e) {} };
+    // YouTube can't report whether captions are showing, so Clip Farm sets them to match the CC button
+    // whenever YouTube might have switched them (ready, captions loaded, playback started).
+    const ccApply = () => { try {
+      if (!ccOn) return p.setOption('captions', 'track', {});
+      const list = p.getOption('captions', 'tracklist') || [], lang = (navigator.language || 'en').slice(0, 2);
+      const t = list.find(x => x.languageCode?.startsWith(lang)) || list.find(x => x.languageCode?.startsWith('en')) || list[0];
+      if (t) p.setOption('captions', 'track', {languageCode: t.languageCode}); else p.loadModule('captions');
+    } catch(e) {} };
+    let ccSet = false;
     P = {caps:{play:1, seek:1, rate:1, vol:1, time:1, cc:1}, cc:ccApply,
       play:() => p.playVideo(), pause:() => p.pauseVideo(), stop:() => { p.seekTo(0, true); p.pauseVideo(); },
       seek:s => p.seekTo(s, true), rate:r => p.setPlaybackRate(r), vol:v => { p.setVolume(v); v ? p.unMute() : p.mute(); },
       destroy:() => p.destroy()};
     setCaps(P.caps);
-    poll = setInterval(() => { if (!p.getCurrentTime || drag) return; pos = p.getCurrentTime() || 0; len = p.getDuration() || 0; if (len && !c.len) { c.len = len; render(); } show(); }, 250);
+    poll = setInterval(() => { if (!p.getCurrentTime || drag) return; pos = p.getCurrentTime() || 0; len = p.getDuration() || 0; if (len && !c.len) { c.len = len; render(); } show();
+    }, 250);
   }).catch(() => { note('<span class="blk">Couldn\'t load the YouTube player. Check your connection.</span>', true); });
 }
 
