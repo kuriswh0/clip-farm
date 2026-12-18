@@ -73,7 +73,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 #layer{position:absolute;inset:0;z-index:1}
 #screen.passive #layer{display:none}
 /* TikTok: let clicks reach TikTok's own prompts (e.g. its cookie notice); our buttons below still control it */
-#screen.clickthru #layer,#screen.clickthru #hov{display:none}
+/* TikTok: clicking the video plays/pauses, but the bottom third stays clickable for TikTok's own prompts (cookie notice) */
+#screen.clickthru #layer{bottom:34%}
 #screen.clickthru{cursor:auto}
 /* Twitch, Instagram and TikTok draw their own buttons and prompts: keep the info/timeline overlay off them */
 #screen.clickthru .meta,#screen.passive .meta,#passive{display:none}#screen:not(.idle):not(.passive){cursor:pointer}
