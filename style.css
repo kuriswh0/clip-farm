@@ -69,6 +69,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 /* --igbar: how much of the bottom of the media box to hide (Instagram's white profile bar). */
 #stage:has(.igcrop){container-type:size}
 #stage .igcrop{--igbar:52px;height:100cqh;width:calc((100cqh + var(--igbar)) * .8);max-width:100%;overflow:hidden;position:relative;background:#000}
+/* Instagram doesn't report play state, so a neutral ⏯ hint; clicks pass through to Instagram's player */
+#stage .igcrop::after{content:'⏯';position:absolute;inset:0;margin:auto;width:84px;height:84px;border-radius:50%;background:#000a;color:var(--acc2);font-size:34px;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:1}
+#screen:hover .igcrop::after{opacity:1}
+@media(prefers-reduced-motion:reduce){#stage .igcrop::after{transition:none}}
 #stage .igcrop iframe{position:absolute;left:0;top:-55px;width:100%;height:calc(100% + 455px)}
 #layer{position:absolute;inset:0;z-index:1}
 #screen.passive #layer{display:none}
