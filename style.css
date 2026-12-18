@@ -110,6 +110,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16p
 #ov{position:absolute;top:12px;right:12px;width:min(300px,40%);max-height:60%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:13px;z-index:4;cursor:grab;touch-action:none;border-radius:8px;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .15s;min-height:40px}
 #ov:hover{outline-color:#ffffff66}#ov.drag{cursor:grabbing;outline-color:#ff8a6b}
 #ov p{width:100%;flex:none;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;background:#000b;padding:4px 8px;border-radius:6px;overflow-wrap:anywhere;color:#f3f4f6;text-shadow:0 1px 2px #000;user-select:none}
+#ov .emote{height:1.6em;width:auto;vertical-align:middle;margin:-.2em 0}
 #ov .tag{color:#c9ced6}#ov .ok{color:#5fd38a}#ov .blk{color:#ff7a63}#ov .mod{color:#ff8a6b}
 
 /* theater */

@@ -17,6 +17,7 @@ A clip queue for react streams. Viewers post links in your Twitch chat; Clip Far
 - **Leave** clears the queue, history, activity, block list and added moderators.
 - The site's host only serves the files; logins, chat and queues never pass through it.
 - Clip Farm itself only talks to Twitch. To show a clip, your browser loads that platform's own player and preview (YouTube, TikTok or Instagram), the same as opening the link. YouTube and TikTok titles come from those platforms' public oEmbed pages.
+- The chat overlay shows Twitch emotes plus BTTV, FrankerFaceZ and 7TV emotes. To do that, your browser downloads the emote lists and images from those services, using the channel's public Twitch ID. No login, token or chat message is sent to them.
 
 ## Safety filter
 

@@ -95,7 +95,8 @@ const irc = {
     if (cmd === 'NOTICE' && /auth/i.test(trail)) return signOut('Twitch chat refused the login. Log in again.');
     if (cmd === 'JOIN' && prefix.split('!')[0] === me?.login) return note(`<span class="ok">Joined #${esc(parts[1].slice(1))} (read-only)</span>`);
     if (cmd === 'NOTICE' && trail) return note(`<span class="tag">Twitch: ${esc(trail)}</span>`);
-    if (cmd === 'PRIVMSG') onChat({login: prefix.split('!')[0], name: tags['display-name'] || prefix.split('!')[0], color: tags.color, badges: tags.badges || '', text: trail.replace(/^\u0001ACTION (.*)\u0001$/, '$1')});
+    if (cmd === 'ROOMSTATE' && tags['room-id']) return loadEmotes(tags['room-id']);
+    if (cmd === 'PRIVMSG') onChat({login: prefix.split('!')[0], name: tags['display-name'] || prefix.split('!')[0], color: tags.color, badges: tags.badges || '', emotes: tags.emotes || '', text: trail.replace(/^\u0001ACTION (.*)\u0001$/, '$1')});
   }
 };
 
@@ -154,10 +155,52 @@ const extra = new Set(), blocked = new Set(), seenMods = new Set(), lastPost = n
 const isMod = m => /(^|,)(broadcaster|moderator)\//.test(m.badges);
 const trusted = m => extra.has(m.login) || m.login === room || ($('trustmods').checked && isMod(m));
 
+/* ---------- emotes: Twitch (from the message) + BTTV, FFZ, 7TV (global and channel) ---------- */
+let emoteMap = new Map(), emoteGlobal = new Map(), emoteRoom = '';
+const emoteJSON = u => fetch(u, {referrerPolicy: 'no-referrer', credentials: 'omit'}).then(r => r.ok ? r.json() : null).catch(() => null);
+const putAll = (map, list, url) => (list || []).forEach(e => { const k = e.code || e.name; if (k && e.id) map.set(k, url(e)); });
+const bttv = e => `https://cdn.betterttv.net/emote/${e.id}/1x`;
+const ffz = e => e.images?.['1x'] || `https://cdn.betterttv.net/frankerfacez_emote/${e.id}/1`;
+const stv = e => `https://cdn.7tv.app/emote/${e.id}/1x.webp`;
+const globalsReady = (async () => {
+  const [b, f, s] = await Promise.all([
+    emoteJSON('https://api.betterttv.net/3/cached/emotes/global'),
+    emoteJSON('https://api.betterttv.net/3/cached/frankerfacez/emotes/global'),
+    emoteJSON('https://7tv.io/v3/emote-sets/global')]);
+  putAll(emoteGlobal, f, ffz); putAll(emoteGlobal, b, bttv); putAll(emoteGlobal, s?.emotes, stv);
+  if (!emoteRoom) emoteMap = new Map(emoteGlobal);
+})();
+async function loadEmotes(id) {
+  if (!/^\d+$/.test(id) || id === emoteRoom) return;
+  emoteRoom = id;
+  const [b, f, s] = await Promise.all([
+    emoteJSON(`https://api.betterttv.net/3/cached/users/twitch/${id}`),
+    emoteJSON(`https://api.betterttv.net/3/cached/frankerfacez/users/twitch/${id}`),
+    emoteJSON(`https://7tv.io/v3/users/twitch/${id}`), globalsReady]);
+  if (id !== emoteRoom) return;
+  const m = new Map(emoteGlobal);
+  putAll(m, f, ffz); putAll(m, b?.sharedEmotes, bttv); putAll(m, b?.channelEmotes, bttv); putAll(m, s?.emote_set?.emotes, stv);
+  emoteMap = m;
+}
+const emoteImg = (src, alt) => `<img class="emote" src="${esc(src)}" alt="${esc(alt)}" title="${esc(alt)}" referrerpolicy="no-referrer">`;
+function withEmotes(text, tag) {
+  const chars = Array.from(text), tw = new Map();
+  (tag || '').split('/').forEach(part => { const [id, spots] = part.split(':'); if (!/^[\w-]+$/.test(id || '') || !spots) return;
+    spots.split(',').forEach(r => { const [a, b] = r.split('-').map(Number); if (b >= a) tw.set(a, [b, id]); }); });
+  let out = '', word = '';
+  const flush = () => { if (!word) return; const u = emoteMap.get(word); out += u ? emoteImg(u, word) : esc(word); word = ''; };
+  for (let i = 0; i < chars.length; i++) {
+    const hit = tw.get(i);
+    if (hit) { flush(); const code = chars.slice(i, hit[0] + 1).join(''); out += emoteImg(`https://static-cdn.jtvnw.net/emoticons/v2/${hit[1]}/default/dark/1.0`, code); i = hit[0]; continue; }
+    if (chars[i] === ' ') { flush(); out += ' '; } else word += chars[i];
+  }
+  flush(); return out;
+}
+
 /* ---------- chat handling ---------- */
 function overlay(m) {
   const p = document.createElement('p');
-  p.innerHTML = `${isMod(m) ? '<span class="mod">⚔</span> ' : ''}<b style="color:${/^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#ff8a6b'}">${esc(m.name)}</b>: ${esc(m.text)}`;
+  p.innerHTML = `${isMod(m) ? '<span class="mod">⚔</span> ' : ''}<b style="color:${/^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#ff8a6b'}">${esc(m.name)}</b>: ${withEmotes(m.text, m.emotes)}`;
   const ov = $('ov'); ov.append(p); while (ov.children.length > 5) ov.firstChild.remove();
 }
 function note(h, alert=false) {
@@ -489,7 +532,8 @@ setCaps({}); render();
 // Test hook: set debug:true in config.js to try the queue without logging in (chat is then simulated from the console).
 if (CFG.debug) window.cfDebug = {
   enter() { me = {login:'tester'}; $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent = 'Debug mode'; $('chan').value = 'tester'; },
-  chat(login, text, mod=false) { onChat({login, name:login, color:'', badges: mod ? 'moderator/1' : '', text}); }
+  chat(login, text, mod=false, emotes='') { onChat({login, name:login, color:'', badges: mod ? 'moderator/1' : '', emotes, text}); },
+  roomEmotes: loadEmotes
 };
 boot();
 }
